@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>건강진단 주기 계산기</title>
+<meta name="claude:search" content="건설현장 보건관리자가 근로자별 유해인자를 여러 개 골라 특수건강진단과 일반건강진단의 다음 날짜를 자동으로 계산하는 도구입니다. 남은 날짜를 색으로 표시하고 엑셀로 명단을 불러오거나 내려받을 수 있습니다. 비밀번호 잠금 화면이 있는 건강진단 일정 관리표입니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f7f1,#0f1612);--card:light-dark(#fff,#18202a);--ink:light-dark(#1b2430,#e8edf3);--sub:light-dark(#5a6676,#a3afbd);--line:light-dark(#dde3ea,#2a3542);--navy:#2f6b3a;--acc:light-dark(#1f6feb,#6ea8ff);--red:light-dark(#c62828,#ff8a80);--redbg:light-dark(#fdecec,#3a1c1c);--yel:light-dark(#8a5a00,#ffd27a);--yelbg:light-dark(#fff4d6,#3a2f14);--grn:light-dark(#1e7a3c,#8fe0a8);--grnbg:light-dark(#e6f5ea,#173222)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+input,select{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#lock{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--navy)}
+#lock .box{background:var(--card);border-radius:16px;padding:32px 28px;width:min(400px,100%);text-align:center}
+#lock h1{font-size:26px;line-height:1.2;margin:8px 0 6px}
+#lock p{color:var(--sub);font-size:14px;margin:0 0 20px}
+#lock .err{color:var(--red);font-size:14px;min-height:22px;margin-top:8px}
+#lock .made{font-size:13px;color:var(--sub);margin-top:18px}
+</style>
+<div id="lock">
+<form class="box" id="lockForm">
+<div style="font-size:40px" aria-hidden="true">🩺</div>
+<h1>건강진단 주기 계산기</h1>
+<p>비밀번호를 넣으면 사용할 수 있어요</p>
+<input id="pw" type="password" placeholder="비밀번호" autocomplete="off" aria-label="비밀번호">
+<div class="err" id="pwErr"></div>
+<button class="pri" style="width:100%;margin-top:4px">들어가기</button>
+<div class="made">Made by 안전모 쓴 간호사<br><span style="font-size:12px">무단 복제·수정·재배포 및 비밀번호 공유 금지</span></div>
+</form>
+</div>
+
+<div id="app" hidden>
+<style>
+header{background:var(--navy);color:#fff;padding:14px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:19px;margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;line-height:1.3}
+header h1 small{font-size:12px;font-weight:500;color:#cfe3d2}
+header .meta{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-items:center}
+header label{font-size:12px;color:#cfe3d2;display:flex;gap:6px;align-items:center}
+header input{width:220px;min-height:34px;padding:6px 8px;font-size:14px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+header input::placeholder{color:rgba(255,255,255,.65)}
+header button{min-height:34px;padding:4px 12px;font-size:13px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+main{padding:16px max(3vw,14px) 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:19px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+label.l{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+.hzbtn{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center}
+.hzpanel{border:1px solid var(--line);border-radius:10px;margin-top:6px;padding:8px 12px;max-height:360px;overflow:auto;background:var(--card)}
+.hzpanel h3{font-size:13px;color:var(--sub);margin:10px 0 4px;font-weight:500}
+.hzpanel label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:15px;cursor:pointer}
+.hzpanel input[type=checkbox]{width:20px;min-height:20px;height:20px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:13px;padding:3px 10px;border-radius:999px;background:light-dark(#e3efe1,#1f3a24);color:light-dark(#2f6b3a,#bfe3c4)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;margin-top:12px}
+.chk input{width:20px;height:20px;min-height:20px;flex:none}
+.err{color:var(--red);font-size:14px;margin-top:8px}
+fieldset.res{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:14px 0 0}
+fieldset.res legend{font-size:14px;color:var(--sub);padding:0 6px}
+.rt{min-width:760px}.rt td{padding:6px 6px;vertical-align:middle}.rt td:first-child{font-size:14px;width:26%}.rt select{min-width:90px}
+.rt .ns{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--sub);margin-top:4px}.rt .ns input{width:16px;height:16px;min-height:16px}
+</style>
+<header>
+<h1><svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="12" width="48" height="44" rx="7" fill="#fff"/><rect x="8" y="12" width="48" height="13" rx="7" fill="#9fd4a8"/><rect x="18" y="6" width="6" height="12" rx="3" fill="#fff"/><rect x="40" y="6" width="6" height="12" rx="3" fill="#fff"/><path d="M28 31h8v7h7v8h-7v7h-8v-7h-7v-8h7z" fill="#2f6b3a"/></svg>건강진단 주기 계산기<small>Made by 안전모 쓴 간호사</small></h1>
+<div class="meta">
+<label>현장명<input id="site" placeholder="현장명 입력"></label>
+<button type="button" id="logout">잠그기</button>
+</div>
+</header>
+<main>
+
+<section class="card" style="margin-bottom:16px">
+<h2 id="formTitle">근로자 등록</h2>
+<form id="wf">
+<div class="grid">
+<div><label class="l" for="fName">이름 *</label><input id="fName"></div>
+<div><label class="l" for="fCo">소속 (협력업체)</label><input id="fCo"></div>
+<div><label class="l" for="fJob">직종</label><select id="fJob"><option>비사무직</option><option>사무직</option></select></div>
+<div><label class="l" for="fPlace">배치일 (입사일) *</label><input id="fPlace" type="date"></div>
+<div><label class="l" for="fLs">마지막 특수건강진단일</label><input id="fLs" type="date"></div>
+<div><label class="l" for="fLg">마지막 일반건강진단일</label><input id="fLg" type="date"></div>
+</div>
+<div style="margin-top:12px">
+<label class="l">유해인자 (여러 개 선택 가능)</label>
+<button type="button" class="hzbtn" id="hzBtn" aria-expanded="false"><span id="hzLabel">선택 안 함 (특수건강진단 대상 아님)</span><span aria-hidden="true">▾</span></button>
+<div class="hzpanel" id="hzPanel" hidden></div>
+<div class="chips" id="hzChips"></div>
+</div>
+<label class="chk"><input type="checkbox" id="fSh"> 작업환경측정 노출기준 이상 또는 의사의 주기 단축 소견 (다음 회 특수건강진단 주기 1/2)</label>
+<fieldset class="res"><legend>마지막 건강진단 판정 결과 (있으면 입력)</legend>
+<div class="scroll"><table class="rt">
+<thead><tr><th>유해인자</th><th>판정</th><th>소견 부위</th><th>판정 내용 · 사후관리</th></tr></thead>
+<tbody id="rsTb"></tbody>
+</table></div>
+<p class="note" style="margin-top:8px">유해인자를 고르면 줄이 생겨요. 판정을 넣으려면 마지막 특수건강진단일이 필요해요(일반 질환 줄은 일반건강진단일). D1(직업병 유소견)이 나오면 같은 유해인자에 노출되는 근로자 모두 다음 회 특수건강진단 주기가 자동으로 1/2이 돼요.</p>
+</fieldset>
+<div class="err" id="fErr"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+<button class="pri" id="saveBtn">등록하기</button>
+<button type="button" id="cancelBtn" hidden>수정 취소</button>
+</div>
+</form>
+</section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat span{font-size:14px;color:var(--sub)}
+.stat.r b{color:var(--red)}.stat.y b{color:var(--yel)}
+</style>
+<div class="stats">
+<div class="stat"><span>전체 인원</span><b id="sAll">0</b></div>
+<div class="stat r"><span>진단일 지남</span><b id="sOver">0</b></div>
+<div class="stat r"><span>30일 이내</span><b id="s30">0</b></div>
+<div class="stat y"><span>60일 이내</span><b id="s60">0</b></div>
+<div class="stat"><span>사후관리 대상</span><b id="sFu">0</b></div>
+</div>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.tools input{max-width:220px}
+.tools select{max-width:200px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:500}
+.b{display:inline-block;font-size:13px;padding:2px 9px;border-radius:999px;margin-top:3px}
+.b.r{background:var(--redbg);color:var(--red)}.b.y{background:var(--yelbg);color:var(--yel)}.b.g{background:var(--grnbg);color:var(--grn)}
+.why{display:block;font-size:12px;color:var(--sub)}
+.act button{min-height:36px;padding:0 10px;font-size:14px}
+.empty{text-align:center;color:var(--sub);padding:28px 8px}
+.note{font-size:13px;color:var(--sub);margin:10px 0 0}
+@media(max-width:700px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--sub);font-size:13px}}
+</style>
+<section class="card">
+<h2>근로자 명단</h2>
+<div class="tools">
+<input id="q" placeholder="이름·소속 검색" aria-label="검색">
+<select id="flt" aria-label="보기"><option value="all">재직자 전체</option><option value="due">30일 이내·지남</option><option value="sp">특수건강진단 대상만</option><option value="fu">사후관리 대상</option><option value="out">퇴사·이동자</option></select>
+<button type="button" id="tplBtn">엑셀 양식 받기</button>
+<button type="button" id="impBtn">엑셀 불러오기</button>
+<input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+<button type="button" id="expBtn" class="pri">엑셀로 내려받기</button>
+</div>
+<div class="tools" style="margin-top:-4px">
+<span class="why" style="display:inline">백업:</span>
+<button type="button" id="bkSave">백업 파일 저장</button>
+<button type="button" id="bkLoad">백업 파일 불러오기</button>
+<input type="file" id="bkFile" accept=".json" hidden>
+<span class="why" style="display:inline">컴퓨터를 바꾸거나 인터넷 기록을 지우기 전에 저장해 두세요.</span>
+</div>
+<div class="err" id="xMsg" style="color:var(--sub)"></div>
+<table class="stack">
+<thead><tr><th>이름 / 소속</th><th>유해인자</th><th>다음 특수건강진단</th><th>다음 일반건강진단</th><th>관리</th></tr></thead>
+<tbody id="tb"></tbody>
+</table>
+<p class="note">색 표시: <span class="b r">지남·30일 이내</span> <span class="b y">60일 이내</span> <span class="b g">여유</span> · 위쪽 행일수록 진단일이 빨라요.</p>
+</section>
+
+<section class="card" style="margin-top:16px" id="tgt">
+<h2>진단 대상자 명단 뽑기</h2>
+<div class="tools">
+<button type="button" data-q="0">이번 달</button>
+<button type="button" data-q="1">다음 달</button>
+<button type="button" data-q="3">앞으로 3개월</button>
+</div>
+<div class="grid" style="margin-bottom:12px">
+<div><label class="l" for="tFrom">시작일</label><input id="tFrom" type="date"></div>
+<div><label class="l" for="tTo">종료일</label><input id="tTo" type="date"></div>
+<div><label class="l" for="tKind">종류</label><select id="tKind"><option value="all">특수 + 일반</option><option value="sp">특수건강진단만</option><option value="ge">일반건강진단만</option></select></div>
+<div><label class="l" for="tCo">소속 (협력업체)</label><select id="tCo"><option value="">전체 업체</option></select></div>
+</div>
+<label class="chk" style="margin:0 0 12px"><input type="checkbox" id="tOver" checked> 진단일이 이미 지난 사람도 포함</label>
+<div class="tools"><b id="tCount" style="font-size:15px"></b><button type="button" id="tExp" class="pri">대상자 명단 엑셀로 내려받기</button></div>
+<div class="err" id="tMsg" style="color:var(--sub)"></div>
+<table class="stack">
+<thead><tr><th>소속</th><th>이름</th><th>종류</th><th>진단일</th><th>유해인자</th></tr></thead>
+<tbody id="tTb"></tbody>
+</table>
+</section>
+
+<style>
+.law{font-size:13px;color:var(--sub);margin:16px 0}
+.law table{font-size:13px;margin-top:8px}
+footer.legal{border-top:1px solid var(--line);background:var(--card);padding:18px max(3vw,14px) 22px;font-size:12.5px;color:var(--sub);line-height:1.7}
+footer.legal .in{max-width:none;margin:0 auto}
+footer.legal .mk{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 6px}
+footer.legal ul{margin:0;padding-left:18px}
+</style>
+<details class="card law">
+<summary style="cursor:pointer;font-size:15px;color:var(--ink)">계산 기준 보기 (산업안전보건법 시행규칙 별표 23)</summary>
+<div class="scroll"><table>
+<thead><tr><th>구분</th><th>유해인자</th><th>배치 후 첫 진단</th><th>주기</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>N,N-디메틸아세트아미드, 디메틸포름아미드</td><td>1개월 이내</td><td>6개월</td></tr>
+<tr><td>2</td><td>벤젠</td><td>2개월 이내</td><td>6개월</td></tr>
+<tr><td>3</td><td>1,1,2,2-테트라클로로에탄, 사염화탄소, 아크릴로니트릴, 염화비닐</td><td>3개월 이내</td><td>6개월</td></tr>
+<tr><td>4</td><td>석면, 면 분진</td><td>12개월 이내</td><td>12개월</td></tr>
+<tr><td>5</td><td>광물성 분진(산화규소·결정형 유리규산·시멘트 등), 목분진, 소음 및 충격소음</td><td>12개월 이내</td><td>24개월</td></tr>
+<tr><td>6</td><td>그 밖의 특수건강진단 대상 유해인자 (야간작업, 용접흄, 유리섬유, 곡물 분진 등)</td><td>6개월 이내</td><td>12개월</td></tr>
+</tbody></table></div>
+<p>일반건강진단: 사무직 2년에 1회, 그 밖의 근로자 1년에 1회. 작업환경측정 결과 노출기준 이상 등에 해당하면 다음 회에 한해 특수건강진단 주기를 1/2로 줄여요. 유해인자가 여러 개면 각각 계산해서 가장 빠른 날짜를 보여줘요. 직업병 유소견자(D1)가 나온 유해인자는 같은 유해인자에 노출되는 근로자 모두 다음 회 주기를 1/2로 줄여요(의사가 단축 불필요 소견을 낸 경우 제외). 실제 대상 여부와 일정은 작업환경측정 결과와 건강진단기관 안내를 함께 확인하세요.</p>
+</details>
+</main>
+<footer class="legal"><div class="in">
+<p class="mk">Made by 안전모 쓴 간호사</p>
+<ul id="legalList">
+<li>ⓒ 2026 안전모 쓴 간호사. 본 프로그램은 보건관리 업무 지원을 위해 무료로 배포되며, 저작권은 제작자에게 있습니다.</li>
+<li>제작자의 사전 동의 없이 프로그램을 무단으로 복제·수정·재배포하거나, 판매 등 상업적으로 이용하거나, 제작자 표시를 삭제·변경하는 행위를 금지합니다. 위반 시 저작권법 등 관련 법령에 따라 민·형사상 책임을 물을 수 있습니다.</li>
+<li>비밀번호를 허가받지 않은 사람에게 공유하거나 잠금 기능을 우회하여 사용하는 행위를 금지합니다.</li>
+<li>계산된 건강진단 일정은 산업안전보건법 시행규칙 별표 23을 바탕으로 한 참고자료입니다. 실제 대상 여부와 실시 시기는 작업환경측정 결과와 특수건강진단기관의 안내를 함께 확인해 주시고, 결과 활용에 따른 책임은 사용자에게 있습니다.</li>
+<li>입력한 근로자 정보는 서버로 전송되지 않고 사용 중인 브라우저에만 저장됩니다. 개인정보 보호법에 따라 사용자가 안전하게 관리해 주세요.</li>
+</ul>
+</div></footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script>
+{
+const PW_HASH='338e6fe4497b57c4cb06445efbe422f6dc18788f5d8c30c1bddd30878889fb32';
+const MIN='광물성 분진 (산화규소·결정형 유리규산·시멘트·건설 분진 등)';
+const GROUPS=[
+{t:'1호 · 첫 진단 1개월 / 주기 6개월',f:1,c:6,items:['N,N-디메틸아세트아미드','디메틸포름아미드']},
+{t:'2호 · 첫 진단 2개월 / 주기 6개월',f:2,c:6,items:['벤젠']},
+{t:'3호 · 첫 진단 3개월 / 주기 6개월',f:3,c:6,items:['1,1,2,2-테트라클로로에탄','사염화탄소','아크릴로니트릴','염화비닐']},
+{t:'4호 · 첫 진단 12개월 / 주기 12개월',f:12,c:12,items:['석면','면 분진']},
+{t:'5호 · 첫 진단 12개월 / 주기 24개월',f:12,c:24,items:[MIN,'목분진','소음 및 충격소음']},
+{t:'그 밖의 유해인자 · 첫 진단 6개월 / 주기 12개월',f:6,c:12,items:['야간작업','용접흄','유리섬유','곡물 분진','망간','크롬','니켈','납','톨루엔','크실렌','에틸벤젠','스티렌','메틸에틸케톤','이소시아네이트 (TDI·MDI)','진동','자외선 등 유해광선']}
+];
+const LOOK={};GROUPS.forEach(g=>g.items.forEach(n=>LOOK[n]=g));
+const OTHER=GROUPS[5];
+const ALIAS={'광물성 분진 (시멘트·결정형 유리규산 등)':MIN};
+const grp=n=>LOOK[n]||OTHER;
+const FU=['C1','C2','CN','D1','D2','DN','R','U'];
+const GRADES=['A','C1','C2','CN','D1','D2','DN','R','U'];
+const PARTS=['청력(귀)','폐·호흡기','피부','눈','코·목','신경계','간','신장','혈액','순환기·혈압','근골격','당뇨·대사','기타'];
+const GEN='일반 질환';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const pd=s=>{if(!s)return null;const[y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d):null};
+const fd=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+const addM=(d,m)=>{const x=new Date(d.getFullYear(),d.getMonth()+m,d.getDate());if(x.getDate()!==d.getDate())x.setDate(0);return x};
+const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
+const dd=d=>Math.round((d-today())/86400000);
+
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function unlock(){$('lock').hidden=true;$('app').hidden=false;render()}
+$('lockForm').addEventListener('submit',async e=>{e.preventDefault();const v=$('pw').value;if(!v){$('pwErr').textContent='비밀번호를 입력해 주세요';return}
+let h='';try{h=await sha(v)}catch(x){}
+if(h===PW_HASH){try{sessionStorage.setItem('hc_ok','1')}catch(x){}$('pw').value='';unlock()}else{$('pwErr').textContent='비밀번호가 맞지 않아요'}});
+$('pw').addEventListener('input',()=>$('pwErr').textContent='');
+
+$('site').value=ls.get('hc_site','');
+$('logout').addEventListener('click',()=>{try{sessionStorage.removeItem('hc_ok')}catch(e){}$('app').hidden=true;$('lock').hidden=false;$('pw').focus()});
+$('site').addEventListener('input',()=>ls.set('hc_site',$('site').value));
+
+const norm=w=>{w.hz=(w.hz||[]).map(n=>ALIAS[n]||n);
+if(!w.rs){w.rs=[];if(w.res&&w.res.g){const r=w.res;w.rs.push({hz:r.hz?(ALIAS[r.hz]||r.hz):(w.hz.length===1?w.hz[0]:GEN),g:r.g,part:'',note:r.note||'',noShort:!!r.noShort})}}
+delete w.res;w.rs=w.rs.filter(r=>r&&r.g).map(r=>({hz:ALIAS[r.hz]||r.hz,g:String(r.g),part:String(r.part||''),note:String(r.note||''),noShort:!!r.noShort}));return w};
+let W=ls.get('hc_workers',[]).map(norm);
+let sel=[];let editId=null;
+const save=()=>ls.set('hc_workers',W);
+const active=()=>W.filter(w=>!w.out);
+
+let D1={};
+function calcD1(){D1={};active().forEach(w=>(w.rs||[]).forEach(r=>{if(r.g==='D1'&&!r.noShort&&w.ls&&(w.hz||[]).includes(r.hz)){if(!D1[r.hz]||w.ls>D1[r.hz])D1[r.hz]=w.ls}}))}
+function special(w){
+if(!w.hz||!w.hz.length)return null;
+const base=pd(w.ls),pl=pd(w.place);let best=null;
+w.hz.forEach(n=>{const g=grp(n);let d,why;
+if(base){const byD1=D1[n]&&w.ls<=D1[n];const half=w.sh||byD1;const c=half?g.c/2:g.c;d=addM(base,c);why=n+' · 주기 '+c+'개월'+(byD1?' (D1 유소견 발생 · 단축)':w.sh?' (단축)':'')}
+else if(pl){d=addM(pl,g.f);why=n+' · 배치 후 첫 진단 ('+g.f+'개월 이내)'}
+if(d&&(!best||d<best.d))best={d,why,hz:n}});
+if(best&&!base&&pl&&pl>today())best.pre=true;
+return best}
+function general(w){const c=w.job==='사무직'?24:12;const b=pd(w.lg);if(b)return{d:addM(b,c),why:w.job+' · '+c+'개월마다'};const p=pd(w.place);return p?{d:addM(p,c),why:'마지막 진단일 없음 · 입사일 기준 추정'}:null}
+function badge(r){if(!r)return'<span class="why">해당 없음</span>';const n=dd(r.d);const c=n<=30?'r':n<=60?'y':'g';const t=n<0?(-n)+'일 지남':n===0?'오늘':'D-'+n;
+return'<b>'+fd(r.d)+'</b> <span class="b '+c+'">'+t+'</span><span class="why">'+esc(r.why)+'</span>'+(r.pre?'<span class="why" style="color:var(--red)">배치전 건강진단을 먼저 받아야 해요</span>':'')}
+function soon(w){const a=[special(w),general(w)].filter(Boolean).map(r=>r.d);return a.length?Math.min(...a):Infinity}
+const isFu=w=>(w.rs||[]).some(r=>FU.includes(r.g));
+const gc=g=>g==='A'?'g':/^D/.test(g)?'r':/^C/.test(g)?'y':'';
+function resTag(w){return(w.rs||[]).map(r=>{const c=gc(r.g);const nm=r.hz===GEN?GEN:r.hz.replace(/ \(.*\)$/,'');
+return'<span class="why" style="margin-top:3px"><span class="b '+c+'" style="'+(c?'':'background:var(--line)')+'">'+esc(r.g)+'</span> '+esc(nm)+(r.part?' · '+esc(r.part):'')+(r.note?' — '+esc(r.note):'')+(r.g==='D1'&&r.noShort?' (단축 불필요 소견)':'')+'</span>'}).join('')}
+
+function render(){
+calcD1();
+const q=$('q').value.trim(),f=$('flt').value;
+let list=f==='out'?W.filter(w=>w.out):active();
+list=list.slice().sort((a,b)=>soon(a)-soon(b));
+if(q)list=list.filter(w=>(w.name+' '+(w.co||'')).includes(q));
+if(f==='sp')list=list.filter(w=>w.hz&&w.hz.length);
+if(f==='fu')list=list.filter(isFu);
+if(f==='due')list=list.filter(w=>{const s=soon(w);return s!==Infinity&&dd(new Date(s))<=30});
+$('tb').innerHTML=list.length?list.map(w=>'<tr><td><b>'+esc(w.name)+'</b><span class="why">'+esc(w.co||'')+(w.co?' · ':'')+esc(w.job)+'</span>'+(w.out?'<span class="why" style="color:var(--red)">퇴사·이동 '+esc(w.out)+'</span>':'')+resTag(w)+'</td><td>'+(w.hz&&w.hz.length?w.hz.map(esc).join(', '):'<span class="why">없음</span>')+'</td><td>'+(w.out?'<span class="why">-</span>':badge(special(w)))+'</td><td>'+(w.out?'<span class="why">-</span>':badge(general(w)))+'</td><td class="act">'+(w.out?'<button type="button" data-back="'+esc(w.id)+'">복귀</button> ':'<button type="button" data-e="'+esc(w.id)+'">수정</button> <button type="button" data-out="'+esc(w.id)+'">퇴사</button> ')+'<button type="button" data-d="'+esc(w.id)+'">삭제</button></td></tr>').join(''):'<tr><td colspan="5" class="empty">'+(W.length?'조건에 맞는 근로자가 없어요':'아직 등록된 근로자가 없어요. 위에서 등록하거나 엑셀로 불러오세요.')+'</td></tr>';
+let o=0,a=0,b=0;active().forEach(w=>{const s=soon(w);if(s===Infinity)return;const n=dd(new Date(s));if(n<0)o++;else if(n<=30)a++;else if(n<=60)b++});
+$('sAll').textContent=active().length;$('sOver').textContent=o;$('s30').textContent=a;$('s60').textContent=b;$('sFu').textContent=active().filter(isFu).length;
+renderT()}
+
+function drawPanel(){
+const custom=sel.filter(n=>!LOOK[n]);
+$('hzPanel').innerHTML=GROUPS.map(g=>'<h3>'+esc(g.t)+'</h3>'+g.items.map(n=>'<label><input type="checkbox" data-hz="'+esc(n)+'"'+(sel.includes(n)?' checked':'')+'> '+esc(n)+'</label>').join('')).join('')+
+(custom.length?'<h3>직접 입력한 유해인자 (그 밖의 유해인자로 계산)</h3>'+custom.map(n=>'<label><input type="checkbox" data-hz="'+esc(n)+'" checked> '+esc(n)+'</label>').join(''):'')+
+'<h3>목록에 없으면 직접 입력 (그 밖의 유해인자로 계산)</h3><div style="display:flex;gap:6px;padding-bottom:6px"><input id="hzNew" placeholder="예: 포름알데히드" aria-label="유해인자 직접 입력"><button type="button" id="hzAdd">추가</button></div>'}
+let RS={};
+function readRS(){document.querySelectorAll('#rsTb tr[data-h]').forEach(tr=>{const h=tr.dataset.h;RS[h]={hz:h,g:tr.querySelector('.rg').value,part:tr.querySelector('.rp').value,note:tr.querySelector('.rn').value,noShort:tr.querySelector('.rx')?.checked||false}})}
+function drawRS(){readRS();const hs=sel.concat([GEN]);
+$('rsTb').innerHTML=hs.map(h=>{const r=RS[h]||{};const isG=h===GEN;
+return'<tr data-h="'+esc(h)+'"><td>'+esc(h)+'</td><td><select class="rg" aria-label="판정"><option value="">-</option>'+GRADES.map(g=>'<option'+(r.g===g?' selected':'')+'>'+g+'</option>').join('')+'</select></td><td><select class="rp" aria-label="소견 부위"><option value="">-</option>'+PARTS.map(p=>'<option'+(r.part===p?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select></td><td><input class="rn" aria-label="판정 내용" placeholder="'+(isG?'예: 고혈압 추적관찰, 당뇨 치료 권고':'예: 소음성 난청 의심, 6개월 후 추적검사')+'" value="'+esc(r.note||'')+'">'+(!isG&&r.g==='D1'?'<label class="ns"><input type="checkbox" class="rx"'+(r.noShort?' checked':'')+'> 의사가 주기 단축 불필요 소견</label>':'')+'</td></tr>'}).join('')}
+$('rsTb').addEventListener('change',e=>{if(e.target.classList.contains('rg'))drawRS()});
+function drawChips(){$('hzLabel').textContent=sel.length?sel.length+'개 선택됨':'선택 안 함 (특수건강진단 대상 아님)';$('hzChips').innerHTML=sel.map(n=>'<span class="chip">'+esc(n)+'</span>').join('');drawRS()}
+$('hzBtn').addEventListener('click',()=>{const p=$('hzPanel');p.hidden=!p.hidden;$('hzBtn').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)drawPanel()});
+$('hzPanel').addEventListener('change',e=>{const n=e.target.dataset.hz;if(n==null)return;if(e.target.checked){if(!sel.includes(n))sel.push(n)}else sel=sel.filter(x=>x!==n);drawChips()});
+$('hzPanel').addEventListener('click',e=>{if(e.target.id!=='hzAdd')return;const v=$('hzNew').value.trim();if(v&&!sel.includes(v)){sel.push(v);drawPanel();drawChips()}});
+$('hzPanel').addEventListener('keydown',e=>{if(e.target.id==='hzNew'&&e.key==='Enter'){e.preventDefault();$('hzAdd').click()}});
+
+function resetForm(){$('wf').reset();sel=[];editId=null;RS={};$('rsTb').innerHTML='';drawChips();$('hzPanel').hidden=true;$('hzBtn').setAttribute('aria-expanded','false');$('formTitle').textContent='근로자 등록';$('saveBtn').textContent='등록하기';$('cancelBtn').hidden=true;$('fErr').textContent=''}
+$('wf').addEventListener('submit',e=>{e.preventDefault();
+const name=$('fName').value.trim(),place=$('fPlace').value;readRS();const rs=sel.concat([GEN]).map(h=>RS[h]).filter(r=>r&&r.g).map(r=>({hz:r.hz,g:r.g,part:r.part,note:r.note.trim(),noShort:r.g==='D1'&&r.hz!==GEN&&r.noShort}));
+const err=t=>$('fErr').textContent=t;
+if(!name)return err('이름을 입력해 주세요');
+if(!place)return err('배치일(입사일)을 입력해 주세요');
+if(rs.some(r=>r.hz!==GEN)&&!$('fLs').value)return err('유해인자 판정 결과를 넣으려면 마지막 특수건강진단일을 입력해 주세요');
+if(rs.some(r=>r.hz===GEN)&&!$('fLg').value&&!$('fLs').value)return err('일반 질환 판정을 넣으려면 마지막 건강진단일을 입력해 주세요');
+const old=editId?W.find(x=>x.id===editId):null;
+const w={id:editId||String(Date.now())+Math.random().toString(36).slice(2,6),name,co:$('fCo').value.trim(),job:$('fJob').value,place,ls:$('fLs').value,lg:$('fLg').value,hz:sel.slice(),sh:$('fSh').checked,
+rs,out:old?old.out||'':''};
+if(editId)W=W.map(x=>x.id===editId?w:x);else W.push(w);
+save();resetForm();render()});
+$('wf').addEventListener('input',()=>$('fErr').textContent='');
+$('cancelBtn').addEventListener('click',resetForm);
+$('tb').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+if(t.dataset.d){const w=W.find(x=>x.id===t.dataset.d);if(!w)return;if(t.dataset.sure){W=W.filter(x=>x.id!==w.id);save();render()}else{t.dataset.sure='1';t.textContent='한 번 더 누르면 삭제';t.style.color='var(--red)'}}
+if(t.dataset.out){const w=W.find(x=>x.id===t.dataset.out);if(w){w.out=fd(today());save();render();msg(w.name+' 님을 퇴사·이동 처리했어요. "퇴사·이동자" 보기에서 다시 볼 수 있어요')}}
+if(t.dataset.back){const w=W.find(x=>x.id===t.dataset.back);if(w){w.out='';save();render();msg(w.name+' 님을 재직자로 되돌렸어요')}}
+if(t.dataset.e){const w=W.find(x=>x.id===t.dataset.e);if(!w)return;editId=w.id;$('fName').value=w.name;$('fCo').value=w.co||'';$('fJob').value=w.job;$('fPlace').value=w.place;$('fLs').value=w.ls||'';$('fLg').value=w.lg||'';$('fSh').checked=!!w.sh;sel=(w.hz||[]).slice();
+RS={};(w.rs||[]).forEach(r=>RS[r.hz]=Object.assign({},r));$('rsTb').innerHTML='';drawChips();
+$('formTitle').textContent=w.name+' 님 정보 수정';$('saveBtn').textContent='수정 저장';$('cancelBtn').hidden=false;window.scrollTo({top:0,behavior:'smooth'})}});
+$('q').addEventListener('input',render);$('flt').addEventListener('change',render);
+
+function setRange(m){const t=today();const a=m===0?new Date(t.getFullYear(),t.getMonth(),1):m===1?new Date(t.getFullYear(),t.getMonth()+1,1):t;
+const b=m===0?new Date(t.getFullYear(),t.getMonth()+1,0):m===1?new Date(t.getFullYear(),t.getMonth()+2,0):addM(t,3);$('tFrom').value=fd(a);$('tTo').value=fd(b);renderT()}
+document.querySelectorAll('#tgt [data-q]').forEach(b=>b.addEventListener('click',()=>setRange(+b.dataset.q)));
+['tFrom','tTo','tKind','tCo','tOver'].forEach(i=>$(i).addEventListener('change',renderT));
+function targets(){const a=pd($('tFrom').value),b=pd($('tTo').value);if(!a||!b)return null;const k=$('tKind').value,co=$('tCo').value,ov=$('tOver').checked;const out=[];
+active().forEach(w=>{if(co&&(w.co||'(소속 없음)')!==co)return;
+[['sp','특수건강진단',special(w)],['ge','일반건강진단',general(w)]].forEach(([key,lab,r])=>{if(!r||(k!=='all'&&k!==key))return;if((r.d>=a&&r.d<=b)||(ov&&r.d<a))out.push({w,lab,r,key})})});
+return out.sort((x,y)=>(x.w.co||'').localeCompare(y.w.co||'','ko')||x.r.d-y.r.d)}
+function renderT(){
+const cos=[...new Set(active().map(w=>w.co||'(소속 없음)'))].sort((a,b)=>a.localeCompare(b,'ko'));const cur=$('tCo').value;
+$('tCo').innerHTML='<option value="">전체 업체</option>'+cos.map(c=>'<option'+(c===cur?' selected':'')+'>'+esc(c)+'</option>').join('');
+const T=targets();
+if(!T){$('tCount').textContent='';$('tTb').innerHTML='<tr><td colspan="5" class="empty">위에서 기간을 골라 주세요</td></tr>';return}
+const people=new Set(T.map(x=>x.w.id)).size;
+$('tCount').textContent='대상 '+people+'명 ('+T.length+'건)';
+$('tTb').innerHTML=T.length?T.map(x=>'<tr><td>'+esc(x.w.co||'(소속 없음)')+'</td><td><b>'+esc(x.w.name)+'</b></td><td>'+x.lab+'</td><td>'+badge(x.r)+'</td><td>'+(x.key==='sp'?esc((x.w.hz||[]).join(', ')):'<span class="why">-</span>')+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">이 기간에 진단 대상자가 없어요</td></tr>'}
+
+let DL=null;try{window.claude?.use?.('downloads').then(d=>DL=d).catch(()=>{})}catch(e){}
+const msg=t=>$('xMsg').textContent=t;
+const XL='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function saveFile(name,arr,type,say){say=say||msg;
+const blob=new Blob([arr],{type:type||XL});
+if(DL){try{await DL.save({filename:name,data:blob});say(name+' 파일을 내려받았어요');return}catch(e){say('내려받기가 취소되었어요');return}}
+try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();say(name+' 파일을 내려받았어요')}catch(e){say('이 화면에서는 내려받기가 안 돼요')}}
+const site=()=>$('site').value.trim().replace(/[^\p{L}\p{N} _.-]/gu,'');
+const HEAD=['이름','소속','직종(사무직/비사무직)','배치일(입사일)','유해인자(쉼표로 구분)','마지막 특수건강진단일','마지막 일반건강진단일','주기단축(O/X)','판정 결과 - 비정상 소견만 (유해인자:판정:소견부위:내용, 여러 개는 ; 로 구분)'];
+const BD={style:'thin',color:{rgb:'B7C4B5'}};
+function book(sheets){const wb=XLSX.utils.book_new();
+sheets.forEach(sh=>{const rows=sh.rows;const ws=XLSX.utils.aoa_to_sheet(rows);
+const vw=x=>[...String(x??'')].reduce((t,c)=>t+(c.charCodeAt(0)>0x2e80?1.8:1),0);ws['!cols']=rows[0].map((_,c)=>({wch:Math.min(250,Math.max(6,Math.ceil(Math.max(...rows.map(r=>vw(r[c])))+2)))}));if(sh.merges&&sh.merges.length)ws['!merges']=sh.merges;
+const rg=XLSX.utils.decode_range(ws['!ref']);
+for(let R=rg.s.r;R<=rg.e.r;R++)for(let C=rg.s.c;C<=rg.e.c;C++){const a=XLSX.utils.encode_cell({r:R,c:C});if(!ws[a])ws[a]={t:'s',v:''};
+ws[a].s={alignment:{vertical:'center',wrapText:false,horizontal:R===0||!/^(유해인자|판정 결과|판정 내용|근거)/.test(String(rows[0][C]))?'center':undefined},border:{top:BD,bottom:BD,left:BD,right:BD},font:R===0?{name:'맑은 고딕',sz:10,bold:true,color:{rgb:'FFFFFF'}}:{name:'맑은 고딕',sz:10}};
+if(R===0)ws[a].s.fill={fgColor:{rgb:'2F6B3A'}}}
+XLSX.utils.book_append_sheet(wb,ws,sh.name)});
+return XLSX.write(wb,{bookType:'xlsx',type:'array'})}
+const noX=say=>{if(window.XLSX)return false;(say||msg)('엑셀 기능을 불러오는 중이에요. 잠시 후 다시 눌러 주세요');return true};
+const abn=w=>(w.rs||[]).filter(r=>r.g!=='A');
+const sn=n=>String(n).replace(/\s*\(.*\)\s*$/,'');const hzS=w=>(w.hz||[]).map(sn).join(', ');
+const resStr=w=>abn(w).map(r=>[r.hz,r.g,r.part,r.note.replace(/[;:]/g,',')].join(':')+(r.noShort?':단축불필요':'')).join('; ');
+function firstSp(w){if(!w.hz||!w.hz.length)return null;const p=pd(w.place);if(!p)return null;let best=null;w.hz.forEach(n=>{const d=addM(p,grp(n).f);if(!best||d<best)best=d});return best}
+$('tplBtn').addEventListener('click',()=>{if(noX())return;
+saveFile('건강진단_명단_양식.xlsx',book([{name:'근로자명단',w:[10,14,12,14,30,16,16,10,60],rows:[['순번'].concat(HEAD),[1,'홍길동','OO건설','비사무직','2026-03-02','용접흄, 망간, 소음 및 충격소음','2026-06-15','2026-04-10','X','소음 및 충격소음:C1:청력(귀):6개월 후 청력 추적검사; 일반 질환:C2:순환기·혈압:고혈압 추적관찰'],[2,'김영희','OO건설','사무직','2025-09-01','','','2025-11-20','X','']]}]))});
+$('expBtn').addEventListener('click',()=>{if(noX())return;if(!W.length){msg('내려받을 근로자가 없어요');return}calcD1();
+const rows=[['순번','이름','소속','직종','배치일(입사일)','유해인자','배치 후 첫 특수건강진단 기한','마지막 특수건강진단일','다음 특수건강진단일','마지막 일반건강진단일','다음 일반건강진단일','사후관리 대상','상태','퇴사·이동일']];
+W.slice().sort((a,b)=>(!!a.out-!!b.out)||soon(a)-soon(b)).forEach(w=>{const s=w.out?null:special(w),g=w.out?null:general(w),f=firstSp(w);
+rows.push([rows.length,w.name,w.co||'',w.job,w.place,hzS(w),f?fd(f):'해당 없음',w.ls||'',s?fd(s.d):(w.out?'':'해당 없음'),w.lg||'',g?fd(g.d):'',abn(w).length?'O':'X',w.out?'퇴사·이동':'재직',w.out||''])});
+const fu=[['순번','이름','소속','유해인자','판정','소견 부위','판정 내용']];const merges=[];let no=0;
+active().filter(w=>abn(w).length).sort((a,b)=>(a.co||'').localeCompare(b.co||'','ko')||a.name.localeCompare(b.name,'ko')).forEach(w=>{const L=abn(w);const r0=fu.length;no++;
+L.forEach((r,i)=>fu.push([i?'':no,i?'':w.name,i?'':(w.co||''),r.hz===GEN?GEN:sn(r.hz),r.g,r.part,r.note]));
+if(L.length>1)[0,1,2].forEach(c=>merges.push({s:{r:r0,c},e:{r:r0+L.length-1,c}}))});
+const sh=[{name:'건강진단일정',w:[10,14,10,14,30,16,16,16,10,16,16,10,10,60,10,12],rows}];
+if(fu.length>1)sh.push({name:'사후관리 대상',w:[12,16,34,8,14,44],rows:fu,merges});
+saveFile((site()?site()+'_':'')+'건강진단_일정_'+fd(today())+'.xlsx',book(sh))});
+$('tExp').addEventListener('click',()=>{const say=t=>$('tMsg').textContent=t;if(noX(say))return;const T=targets();if(!T||!T.length){say('내려받을 대상자가 없어요');return}
+const rows=[['순번','소속','이름','직종','종류','진단일','유해인자','근거']];T.forEach(x=>rows.push([rows.length,x.w.co||'',x.w.name,x.w.job,x.lab,fd(x.r.d),x.key==='sp'?hzS(x.w):'',Object.keys(LOOK).reduce((t,n)=>t.split(n).join(sn(n)),x.r.why)]));
+saveFile((site()?site()+'_':'')+'진단대상자_'+$('tFrom').value+'_'+$('tTo').value+'.xlsx',book([{name:'진단대상자',w:[16,10,10,14,14,10,34,40],rows}]),XL,say)});
+$('impBtn').addEventListener('click',()=>$('impFile').click());
+function nd(v){if(v==null||v==='')return'';if(v instanceof Date)return fd(new Date(v.getFullYear(),v.getMonth(),v.getDate()+(v.getHours()>=12?1:0)));if(typeof v==='number'){const d=new Date(Math.round((v-25569)*86400000));return fd(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
+const m=String(v).trim().match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return'';let y=+m[1];if(y<100)y+=2000;return fd(new Date(y,m[2]-1,+m[3]))}
+function matchHz(s){s=ALIAS[s]||s;const k=s.replace(/\s/g,'');for(const n in LOOK){const b=n.replace(/\s|\(.*\)/g,'');if(b===k||n.replace(/\s/g,'')===k)return n}
+if(/^(나무분진|목재분진)$/.test(k))return'목분진';if(/^소음/.test(k))return'소음 및 충격소음';if(/^(분진|건설분진|광물성분진|시멘트|결정형유리규산|유리규산|산화규소|실리카)/.test(k))return MIN;if(/^(TDI|MDI|이소시아네이트)/i.test(k))return'이소시아네이트 (TDI·MDI)';if(/^용접/.test(k))return'용접흄';return s.trim()}
+$('impFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(noX())return;
+try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+const hd=(rows[0]||[]).map(x=>String(x).replace(/\s/g,''));const ix=re=>hd.findIndex(h=>re.test(h));
+const I={name:ix(/^이름/),co:ix(/^소속/),job:ix(/^직종/),place:ix(/^배치일/),hz:ix(/^유해인자/),ls:ix(/^마지막특수/),lg:ix(/^마지막일반/),sh:ix(/^주기단축/),res:ix(/^판정결과/),og:ix(/^판정\(/),ohz:ix(/^직업병유소견/),onote:ix(/^사후관리내용/),st:ix(/^상태/),out:ix(/^퇴사/)};
+if(I.name<0||I.place<0)throw 0;const v=(r,i)=>i<0?'':r[i];
+let n=0,skip=0;rows.slice(1).forEach(r=>{const name=String(v(r,I.name)||'').trim();const place=nd(v(r,I.place));if(!name)return;if(!place){skip++;return}
+const hz=[...new Set(String(v(r,I.hz)||'').split(/[,，、\/\n]/).map(x=>x.trim()).filter(Boolean).map(matchHz))];let rs=[];
+if(I.res>=0){rs=String(v(r,I.res)||'').split(';').map(x=>x.trim()).filter(Boolean).map(x=>{const p=x.split(':').map(y=>y.trim());const h=p[0]===GEN||!p[0]?GEN:matchHz(p[0]);return{hz:h,g:(p[1]||'').toUpperCase(),part:p[2]||'',note:p[3]||'',noShort:/단축불필요/.test(p[4]||'')}}).filter(x=>GRADES.includes(x.g))}
+else if(I.og>=0){const g=String(v(r,I.og)||'').trim().toUpperCase();if(GRADES.includes(g)){const rh=String(v(r,I.ohz)||'').trim();rs=[{hz:rh?matchHz(rh):(hz.length===1?hz[0]:GEN),g,part:'',note:String(v(r,I.onote)||'').trim(),noShort:false}]}}
+rs.forEach(x=>{if(x.hz!==GEN&&!hz.includes(x.hz))hz.push(x.hz)});
+const jb=String(v(r,I.job)||'');
+W.push({id:String(Date.now())+Math.random().toString(36).slice(2,8),name,co:String(v(r,I.co)||'').trim(),job:/사무/.test(jb)&&!/비사무/.test(jb)?'사무직':'비사무직',place,ls:nd(v(r,I.ls)),lg:nd(v(r,I.lg)),hz,sh:/^(o|y|예|단축)/i.test(String(v(r,I.sh)).trim()),
+rs,out:/퇴사|이동/.test(String(v(r,I.st)||''))?(nd(v(r,I.out))||fd(today())):''});n++});
+save();render();msg(n+'명을 불러왔어요'+(skip?' · 배치일이 없어 '+skip+'명은 건너뛰었어요':''))}catch(x){msg('파일을 읽지 못했어요. 엑셀 양식을 받아서 그 형식대로 넣어 주세요')}});
+
+$('bkSave').addEventListener('click',()=>{if(!W.length){msg('저장할 근로자가 없어요');return}
+saveFile((site()?site()+'_':'')+'건강진단_백업_'+fd(today())+'.json',JSON.stringify({app:'health-exam-cycle',v:1,saved:new Date().toISOString(),site:$('site').value,workers:W}),'application/json')});
+$('bkLoad').addEventListener('click',()=>$('bkFile').click());
+$('bkFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+try{const d=JSON.parse(await file.text());if(!d||d.app!=='health-exam-cycle'||!Array.isArray(d.workers))throw 0;
+const ok=d.workers.filter(w=>w&&typeof w.name==='string'&&typeof w.place==='string').map(w=>norm({id:String(w.id||Date.now()+Math.random()),name:w.name,co:String(w.co||''),job:w.job==='사무직'?'사무직':'비사무직',place:w.place,ls:String(w.ls||''),lg:String(w.lg||''),hz:Array.isArray(w.hz)?w.hz.map(String):[],sh:!!w.sh,res:w.res&&w.res.g?{g:String(w.res.g),hz:String(w.res.hz||''),note:String(w.res.note||''),noShort:!!w.res.noShort}:null,rs:Array.isArray(w.rs)?w.rs.map(r=>({hz:String(r&&r.hz||GEN),g:String(r&&r.g||''),part:String(r&&r.part||''),note:String(r&&r.note||''),noShort:!!(r&&r.noShort)})):undefined,out:String(w.out||'')}));
+W=ok;save();if(d.site){$('site').value=String(d.site);ls.set('hc_site',$('site').value)}resetForm();render();msg('백업 파일에서 '+ok.length+'명을 되살렸어요 (지금 명단은 백업 내용으로 바뀌었어요)')}catch(x){msg('이 프로그램의 백업 파일이 아니에요. "백업 파일 저장"으로 만든 .json 파일을 골라 주세요')}});
+
+setRange(0);
+try{if(sessionStorage.getItem('hc_ok')==='1')unlock()}catch(e){}
+}
+</script>
+</body>
+</html>
